@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ChatWave - WhatsApp Style</title>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js"></script>
+    
+    <!-- Ícones (Font Awesome) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: #0a0a0a;
+            color: #e1e1e1;
+            overflow: hidden;
+        }
+
+        /* Telas */
+        .screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #111;
+            transition: all 0.3s ease;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        /* Header estilo WhatsApp */
+        .header {
+            background: #075e54;
+            padding: 15px 16px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h2 {
+            flex: 1;
+            font-size: 20px;
+            font-weight: 500;
+        }
+
+        .header .back-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        /* Perfil na lista de chats */
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #1e1e1e;
+            border-bottom: 1px solid #2d2d2d;
+        }
+
+        .avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #075e54;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        /* Lista de conversas */
+        .conversas-list {
+            overflow-y: auto;
+            height: calc(100% - 100px);
+        }
+
+        .conversa-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-bottom: 1px solid #2d2d2d;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .conversa-item:hover {
+            background: #2d2d2d;
+        }
+
+        .conversa-info {
+            flex: 1;
+        }
+
+        .conversa-nome {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .conversa-ultima {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .conversa-status {
+            font-size: 12px;
+            color: #34b7f1;
+        }
+
+        /* Chat area */
+        .chat-messages {
+            height: calc(100% - 130px);
+            overflow-y: auto;
+            padding: 16px;
+            background: #0e1621;
+        }
+
+        .message {
+            max-width: 70%;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message.sent {
+            align-items: flex-end;
+            margin-left: auto;
+        }
+
+        .message.received {
+            align-items: flex-start;
+        }
+
+        .message-bubble {
+            padding: 8px 12px;
+            border-radius: 18px;
+            word-wrap: break-word;
+            position: relative;
+        }
+
+        .sent .message-bubble {
+            background: #075e54;
+            color: white;
+        }
+
+        .received .message-bubble {
+            background: #202c33;
+            color: #e1e1e1;
+        }
+
+        .message-time {
+            font-size: 10px;
+            color: #888;
+            margin-top: 4px;
+            margin-left: 8px;
+        }
+
+        .message-status {
+            font-size: 12px;
+            margin-left: 8px;
+        }
+
+        .message-media {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 12px;
+            margin-top: 4px;
+        }
+
+        /* Input area */
+        .input-area {
+            background: #202c33;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: sticky;
+            bottom: 0;
+        }
+
+        .input-area input {
+            flex: 1;
+            background: #2b3b44;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 25px;
+            color: white;
+            font-size: 15px;
+        }
+
+        .input-area button {
+            background: none;
+            border: none;
+            color: #00a884;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 8px;
+        }
+
+        .input-area .mic-btn {
+            color: #34b7f1;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #2a2a2a;
+            padding: 24px;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 300px;
+            text-align: center;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #888;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #2d2d2d;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #075e54;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- TELA 1: LOGIN -->
+<div id="loginScreen" class="screen active">
+    <div style="display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 32px;">
+        <div style="text-align: center; margin-bottom: 40px;">
+            <i class="fab fa-whatsapp" style="font-size: 80px; color: #25D366;"></i>
+            <h1 style="margin-top: 16px;">ChatWave</h1>
+            <p style="color: #888;">Conecte-se com amigos</p>
+        </div>
+        
+        <div style="background: #1e1e1e; border-radius: 12px; padding: 24px;">
+            <input type="tel" id="phoneNumber" placeholder="+55 81 99999-9999" style="width: 100%; padding: 12px; border-radius: 8px; border: none; background: #2d2d2d; color: white; margin-bottom: 16px;">
+            <div id="recaptcha-container"></div>
+            <button onclick="sendOTP()" id="sendBtn" style="width: 100%; padding: 12px; background: #075e54; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer;">Continuar</button>
+            
+            <div id="otpSection" style="display: none; margin-top: 16px;">
+                <input type="text" id="otpCode" placeholder="Código de 6 dígitos" style="width: 100%; padding: 12px; border-radius: 8px; border: none; background: #2d2d2d; color: white; margin-bottom: 12px;">
+                <button onclick="verifyOTP()" style="width: 100%; padding: 12px; background: #25D366; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer;">Verificar</button>
+                <button onclick="resendOTP()" style="width: 100%; padding: 8px; background: none; color: #34b7f1; border: none; margin-top: 8px; cursor: pointer;">Reenviar código</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TELA 2: PERFIL (após login) -->
+<div id="profileScreen" class="screen">
+    <div class="header">
+        <h2>Seu Perfil</h2>
+    </div>
+    <div style="padding: 24px; text-align: center;">
+        <div id="profileAvatar" class="avatar" style="width: 100px; height: 100px; margin: 0 auto 20px; font-size: 40px;">👤</div>
+        <input type="text" id="profileName" placeholder="Seu nome" style="width: 100%; padding: 12px; border-radius: 8px; border: none; background: #2d2d2d; color: white; margin-bottom: 16px;">
+        <input type="file" id="profilePhoto" accept="image/*" style="margin-bottom: 16px;">
+        <button onclick="saveProfile()" style="width: 100%; padding: 12px; background: #075e54; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer;">Salvar e Entrar</button>
+    </div>
+</div>
+
+<!-- TELA 3: LISTA DE CONVERSAS -->
+<div id="chatsScreen" class="screen">
+    <div class="header">
+        <h2>Conversas</h2>
+        <button onclick="showNewChatModal()" style="background: none; border: none; color: white; font-size: 24px;"><i class="fas fa-plus"></i></button>
+    </div>
+    
+    <div class="user-profile" id="userInfoHeader">
+        <div id="headerAvatar" class="avatar" style="width: 40px; height: 40px;">👤</div>
+        <div>
+            <div id="headerName">Carregando...</div>
+            <div id="headerStatus" style="font-size: 12px; color: #25D366;">online</div>
+        </div>
+    </div>
+    
+    <div id="conversasList" class="conversas-list">
+        <div class="loading">Carregando conversas...</div>
+    </div>
+</div>
+
+<!-- TELA 4: CHAT -->
+<div id="chatScreen" class="screen">
+    <div class="header">
+        <button class="back-btn" onclick="closeChat()"><i class="fas fa-arrow-left"></i></button>
+        <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
+            <div id="chatAvatar" class="avatar" style="width: 40px; height: 40px;">👤</div>
+            <div>
+                <div id="chatUserName">Usuário</div>
+                <div id="chatUserStatus" style="font-size: 12px;">offline</div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="chatMessages" class="chat-messages"></div>
+    
+    <div class="input-area">
+        <button onclick="openMedia()"><i class="fas fa-paperclip"></i></button>
+        <input type="text" id="messageInput" placeholder="Digite uma mensagem" onkeypress="if(event.key==='Enter') sendTextMessage()">
+        <button onclick="sendTextMessage()"><i class="fas fa-paper-plane"></i></button>
+        <button id="micBtn" class="mic-btn" onmousedown="startRecording()" onmouseup="stopRecording()" onmouseleave="stopRecording()"><i class="fas fa-microphone"></i></button>
+    </div>
+    
+    <input type="file" id="mediaInput" accept="image/*,video/*" style="display: none;" onchange="uploadMedia()">
+</div>
+
+<!-- MODAL NOVA CONVERSA -->
+<div id="newChatModal" class="modal">
+    <div class="modal-content">
+        <h3>Nova Conversa</h3>
+        <input type="text" id="searchUser" placeholder="Nome ou telefone" style="width: 100%; padding: 10px; margin: 16px 0; border-radius: 8px; border: none;">
+        <div id="searchResults"></div>
+        <button onclick="closeModal()" style="margin-top: 16px; padding: 8px 24px; background: #075e54; border: none; border-radius: 8px; color: white;">Fechar</button>
+    </div>
+</div>
+
+<script>
+// ========== CONFIGURAÇÃO FIREBASE ==========
+// 🔥 COLOQUE SUAS CREDENCIAIS AQUI 🔥
+const firebaseConfig = {
+    apiKey: "SUA_API_KEY",
+    authDomain: "SEU_PROJETO.firebaseapp.com",
+    projectId: "SEU_PROJETO",
+    storageBucket: "SEU_PROJETO.appspot.com",
+    messagingSenderId: "SEU_ID",
+    appId: "SEU_APP_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+// Variáveis globais
+let currentUser = null;
+let currentChatId = null;
+let currentChatUser = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let confirmationResult = null;
+let onlineStatusInterval = null;
+
+// Configurar reCAPTCHA
+window.recaptchaVerifier = null;
+
+// ========== FUNÇÕES DE LOGIN ==========
+function sendOTP() {
+    const phone = document.getElementById("phoneNumber").value;
+    if (!phone) {
+        alert("Digite seu número de telefone");
+        return;
+    }
+    
+    window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+        size: 'invisible'
+    });
+    
+    auth.signInWithPhoneNumber(phone, window.recaptchaVerifier)
+        .then((result) => {
+            confirmationResult = result;
+            document.getElementById("otpSection").style.display = "block";
+            document.getElementById("sendBtn").style.display = "none";
+            alert("Código enviado via SMS/WhatsApp!");
+        })
+        .catch((error) => {
+            console.error(error);
+            alert("Erro ao enviar código: " + error.message);
+        });
+}
+
+function verifyOTP() {
+    const code = document.getElementById("otpCode").value;
+    if (!code) {
+        alert("Digite o código");
+        return;
+    }
+    
+    confirmationResult.confirm(code)
+        .then((result) => {
+            currentUser = result.user;
+            checkUserProfile();
+        })
+        .catch((error) => {
+            alert("Código inválido: " + error.message);
+        });
+}
+
+function resendOTP() {
+    sendOTP();
+}
+
+function checkUserProfile() {
+    db.collection("users").doc(currentUser.uid).get()
+        .then((doc) => {
+            if (doc.exists && doc.data().nome) {
+                // Usuário já tem perfil
+                loadMainApp();
+            } else {
+                // Mostrar tela de perfil
+                showScreen("profileScreen");
+            }
+        });
+}
+
+function saveProfile() {
+    const nome = document.getElementById("profileName").value;
+    if (!nome) {
+        alert("Digite seu nome");
+        return;
+    }
+    
+    const file = document.getElementById("profilePhoto").files[0];
+    
+    if (file) {
+        const storageRef = storage.ref(`profile_photos/${currentUser.uid}`);
+        storageRef.put(file).then(() => {
+            storageRef.getDownloadURL().then((url) => {
+                saveUserToFirestore(nome, url);
+            });
+        });
+    } else {
+        saveUserToFirestore(nome, null);
+    }
+}
+
+function saveUserToFirestore(nome, fotoUrl) {
+    db.collection("users").doc(currentUser.uid).set({
+        uid: currentUser.uid,
+        nome: nome,
+        telefone: currentUser.phoneNumber,
+        foto: fotoUrl || null,
+        online: true,
+        ultimo_visto: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => {
+        loadMainApp();
+    });
+}
+
+// ========== APP PRINCIPAL ==========
+function loadMainApp() {
+    showScreen("chatsScreen");
+    loadUserInfo();
+    loadConversations();
+    updateOnlineStatus();
+    
+    // Atualizar status online a cada 30 segundos
+    if (onlineStatusInterval) clearInterval(onlineStatusInterval);
+    onlineStatusInterval = setInterval(() => {
+        if (currentUser) {
+            db.collection("users").doc(currentUser.uid).update({
+                online: true,
+                ultimo_visto: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        }
+    }, 30000);
+}
+
+function loadUserInfo() {
+    db.collection("users").doc(currentUser.uid).onSnapshot((doc) => {
+        if (doc.exists) {
+            const user = doc.data();
+            document.getElementById("headerName").innerHTML = user.nome;
+            if (user.foto) {
+                document.getElementById("headerAvatar").innerHTML = `<img src="${user.foto}" style="width: 40px; height: 40px; border-radius: 50%;">`;
+                document.getElementById("profileAvatar").innerHTML = `<img src="${user.foto}" style="width: 100%; border-radius: 50%;">`;
+            }
+        }
+    });
+}
+
+function loadConversations() {
+    db.collection("conversas")
+        .where("participantes", "array-contains", currentUser.uid)
+        .orderBy("ultima_atualizacao", "desc")
+        .onSnapshot((snapshot) => {
+            const container = document.getElementById("conversasList");
+            if (snapshot.empty) {
+                container.innerHTML = '<div style="text-align: center; padding: 40px; color: #888;">Nenhuma conversa ainda<br>Toque no + para iniciar</div>';
+                return;
+            }
+            
+            container.innerHTML = "";
+            snapshot.forEach(async (doc) => {
+                const conversa = doc.data();
+                const outroId = conversa.participantes.find(id => id !== currentUser.uid);
+                const outroUser = await db.collection("users").doc(outroId).get();
+                const ultimaMsg = conversa.ultima_mensagem || "Nova conversa";
+                
+                container.innerHTML += `
+                    <div class="conversa-item" onclick="openChat('${doc.id}', '${outroId}')">
+                        <div class="avatar">${outroUser.data()?.foto ? `<img src="${outroUser.data().foto}" style="width: 50px; height: 50px; border-radius: 50%;">` : '👤'}</div>
+                        <div class="conversa-info">
+                            <div class="conversa-nome">${outroUser.data()?.nome || "Usuário"}</div>
+                            <div class="conversa-ultima">${ultimaMsg.substring(0, 30)}</div>
+                        </div>
+                    </div>
+                `;
+            });
+        });
+}
+
+function showNewChatModal() {
+    const modal = document.getElementById("newChatModal");
+    modal.classList.add("active");
+    
+    const searchInput = document.getElementById("searchUser");
+    searchInput.value = "";
+    searchInput.oninput = searchUsers;
+}
+
+function searchUsers() {
+    const term = document.getElementById("searchUser").value.toLowerCase();
+    if (term.length < 2) return;
+    
+    db.collection("users")
+        .where("nome", ">=", term)
+        .where("nome", "<=", term + "\uf8ff")
+        .limit(10)
+        .get()
+        .then((snapshot) => {
+            const results = document.getElementById("searchResults");
+            results.innerHTML = "";
+            snapshot.forEach((doc) => {
+                if (doc.id !== currentUser.uid) {
+                    const user = doc.data();
+                    results.innerHTML += `
+                        <div onclick="createConversation('${doc.id}', '${user.nome}')" style="padding: 10px; border-bottom: 1px solid #444; cursor: pointer;">
+                            <strong>${user.nome}</strong><br>
+                            <small>${user.telefone}</small>
+                        </div>
+                    `;
+                }
+            });
+        });
+}
+
+function createConversation(userId, userName) {
+    // Verificar se já existe conversa
+    db.collection("conversas")
+        .where("participantes", "array-contains", currentUser.uid)
+        .get()
+        .then((snapshot) => {
+            let existe = false;
+            snapshot.forEach((doc) => {
+                if (doc.data().participantes.includes(userId)) {
+                    existe = true;
+                    closeModal();
+                    openChat(doc.id, userId);
+                }
+            });
+            
+            if (!existe) {
+                // Criar nova conversa
+                const conversaId = db.collection("conversas").doc().id;
+                db.collection("conversas").doc(conversaId).set({
+                    participantes: [currentUser.uid, userId],
+                    criada_em: firebase.firestore.FieldValue.serverTimestamp(),
+                    ultima_atualizacao: firebase.firestore.FieldValue.serverTimesconst firebaseConfig = {
+    apiKey: "SUA_API_KEY",
+    authDomain: "SEU_PROJETO.firebaseapp.com",
+    projectId: "SEU_PROJETO",
+    storageBucket: "SEU_PROJETO.appspot.com",
+    messagingSenderId: "SEU_ID",
+    appId: "SEU_APP_ID"
+};rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}Acesse console.firebase.google.comimport webbrowser
+
+def enviar_whatsapp(numero, mensagem):
+    # Formato do número: DDI + DDD + Número (ex: 5511999999999)
+    url = f"https://wa.me/{numero}?text={mensagem.replace(' ', '%20')}"
+    webbrowser.open(url)
+
+enviar_whatsapp("5511988887777", "Olá, isso é um teste do meu código!")
+const { Client } = require('whatsapp-web.js');
+const qrcode = require('qrcode-terminal');
+
+const client = new Client();
+
+// Gera o QR Code para você escanear com o celular
+client.on('qr', (qr) => {
+    qrcode.generate(qr, {small: true});
+});
+
+// Quando logar com sucesso
+client.on('ready', () => {
+    console.log('O WhatsApp está pronto!');
+});
+
+client.initialize();
+<nav>
+  <button onclick="mudarTela('home')">Home</button>
+  <button onclick="mudarTela('perfil')">Perfil</button>
+  <button onclick="mudarTela('config')">Configurações</button>
+</nav>
+
+<div id="home" class="tela">
+  <h1>Bem-vindo à Home</h1>
+  <p>Esta é a tela principal.</p>
+</div>
+
+<div id="perfil" class="tela" style="display:none;">
+  <h1>Seu Perfil</h1>
+  <p>Informações do usuário aqui.</p>
+</div>
+
+<div id="config" class="tela" style="display:none;">
+  <h1>Configurações</h1>
+  <p>Ajuste suas preferências.</p>
+</div>
+<style>
+  .tela {
+    padding: 20px;
+    border: 1px solid #ccc;
+    margin-top: 10px;
+    border-radius: 8px;
+    font-family: sans-serif;
+  }
+  
+  button {
+    padding: 10px 20px;
+    cursor: pointer;
+    background-color: #007BFF;
+    color: white;
+    border: none;
+    border-radius: 5px;
+  }
+
+  button:hover {
+    background-color: #0056b3;
+  }
+</style>
+<script>
+  function mudarTela(idTela) {
+    // 1. Seleciona todas as divs que têm a classe 'tela'
+    const telas = document.querySelectorAll('.tela');
+    
+    // 2. Esconde todas as telas
+    telas.forEach(tela => {
+      tela.style.display = 'none';
+    });
+    
+    // 3. Mostra apenas a tela que foi clicada
+    document.getElementById(idTela).style.display = 'block';
+  }
+</script>
